@@ -2,6 +2,23 @@
 
 All notable changes to `filament-access-control` are documented in this file. Each section is written automatically from the GitHub release notes when a release is published — do not edit it by hand.
 
+## v3.6.4 - 2026-12-31
+
+<!-- Release notes generated using configuration in .github/release.yml at 3.x -->
+### What's Changed
+
+#### Fixes
+
+* fix: PermissionSelector no longer reads the page's record when an action creates another one by @webard in https://github.com/happenv-com/filament-access-control/pull/33
+* fix: the role models of the record editor can no longer be read from the browser by @webard in https://github.com/happenv-com/filament-access-control/pull/34
+
+#### Other
+
+* chore(deps): bump trufflesecurity/trufflehog from 3.99.8 to 3.99.9 in the github-actions group by @dependabot[bot] in https://github.com/happenv-com/filament-access-control/pull/29
+* chore(deps): bump the github-actions group with 2 updates by @dependabot[bot] in https://github.com/happenv-com/filament-access-control/pull/30
+
+**Full Changelog**: https://github.com/happenv-com/filament-access-control/compare/v3.6.3...v3.6.4
+
 ## v3.6.3 - 2026-11-11
 
 <!-- Release notes generated using configuration in .github/release.yml at 3.x -->
