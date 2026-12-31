@@ -15,6 +15,7 @@ use Happenv\FilamentAccessControl\Tests\Fixtures\Permissions\UserPermission;
 use Happenv\LaravelAccessControl\PermissionRestrictions;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\View\ViewException;
+use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 
 use function Pest\Livewire\livewire;
@@ -253,3 +254,13 @@ it('refuses a record it cannot edit the permissions of', function (): void {
 
     livewire(RecordPermissions::class, ['record' => $record]);
 })->throws(ViewException::class, 'must implement [' . HasEditablePermissions::class . ']');
+
+it('keeps the role models on the server', function (): void {
+    $this->user->roles()->attach($this->editor);
+
+    $component = livewire(RecordPermissions::class, ['record' => $this->user]);
+
+    expect($component->instance()->roles())->toHaveCount(1);
+
+    $component->call('roles');
+})->throws(CannotCallComputedDirectlyException::class);
