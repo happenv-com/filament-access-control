@@ -45,6 +45,7 @@ class UserResource extends Resource
         return [
             'index' => Pages\ListUsers::route('/'),
             'edit' => Pages\EditUser::route('/{record}/edit'),
+            'edit-with-actions' => Pages\EditUserWithActions::route('/{record}/edit-with-actions'),
             'view' => Pages\ViewUser::route('/{record}'),
         ];
     }

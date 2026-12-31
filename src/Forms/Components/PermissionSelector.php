@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Happenv\FilamentAccessControl\Forms\Components;
 
 use Closure;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Actions\ReplicateAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Field;
 use Happenv\FilamentAccessControl\Contracts\HasEditablePermissions;
@@ -64,7 +67,15 @@ class PermissionSelector extends Field
         $this->default([]);
 
         $this->afterStateHydrated(static function (PermissionSelector $component): void {
-            $component->state($component->sanitise($component->getState()));
+            $state = $component->sanitise($component->getState());
+
+            // A replica's form is filled from the original. What this operator could not have ticked
+            // there themselves is left out, or the form would refuse a list they never chose.
+            if ($component->getMountedAction() instanceof ReplicateAction) {
+                $state = $component->onlyGrantable($state);
+            }
+
+            $component->state($state);
         });
 
         $this->dehydrateStateUsing(static fn (PermissionSelector $component, mixed $state): array => $component->merge($state));
@@ -255,7 +266,7 @@ class PermissionSelector extends Field
      */
     public function isOwnRecord(): bool
     {
-        $record = $this->getRecord();
+        $record = $this->getWrittenRecord();
 
         return $record instanceof Model
             && FilamentAccessControlPlugin::current()->isSelfEditingPrevented()
@@ -267,9 +278,58 @@ class PermissionSelector extends Field
      */
     protected function heldSlugs(): Collection
     {
-        $record = $this->getRecord();
+        $record = $this->getWrittenRecord();
 
         return $record instanceof HasEditablePermissions ? $record->getPermissions() : new Collection;
+    }
+
+    /**
+     * The record this form writes to, or null while there is none.
+     *
+     * Not always {@see self::getRecord()}: in the modal of a create action mounted on an edit or view
+     * page Filament answers with the record of the PAGE, and in a replicate action with the original.
+     * What either of them holds says nothing about the record about to be created — that one holds
+     * nothing yet, so everything on its list is a grant the guards have to judge.
+     */
+    protected function getWrittenRecord(): ?Model
+    {
+        $action = $this->getMountedAction();
+
+        if ($action instanceof CreateAction || $action instanceof ReplicateAction) {
+            return null;
+        }
+
+        $record = $this->getRecord();
+
+        return $record instanceof Model ? $record : null;
+    }
+
+    /**
+     * The action whose modal this field sits in, if any.
+     */
+    protected function getMountedAction(): ?Action
+    {
+        $index = Str::match('/^mountedActionSchema(\d+)$/', (string) $this->getRootContainer()->getKey());
+        $livewire = $this->getLivewire();
+
+        if ($index === '' || ! method_exists($livewire, 'getMountedAction')) {
+            return null;
+        }
+
+        return $livewire->getMountedAction((int) $index);
+    }
+
+    /**
+     * @param  array<int,string>  $slugs
+     * @return array<int,string>
+     */
+    protected function onlyGrantable(array $slugs): array
+    {
+        return (new Collection($slugs))
+            ->intersect($this->offeredSlugs())
+            ->filter(fn (string $slug): bool => $this->mayChange($slug))
+            ->values()
+            ->all();
     }
 
     /**

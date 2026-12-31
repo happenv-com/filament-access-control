@@ -6,6 +6,7 @@ use Happenv\FilamentAccessControl\Forms\Components\PermissionSelector;
 use Happenv\FilamentAccessControl\Tests\Fixtures\Livewire\DirectPermissionsForm;
 use Happenv\FilamentAccessControl\Tests\Fixtures\Permissions\CategoryPermission;
 use Happenv\FilamentAccessControl\Tests\Fixtures\Permissions\ProductPermission;
+use Happenv\FilamentAccessControl\Tests\Fixtures\Resources\Users\Pages\EditUserWithActions;
 use Happenv\FilamentAccessControl\Tests\Fixtures\User;
 
 use function Pest\Livewire\livewire;
@@ -218,4 +219,85 @@ it('never writes past the guards, even when nothing validated the list', functio
     $merged = (fn (mixed $state): array => $this->merge($state))->call($field, [ProductPermission::View->value, ProductPermission::Update->value]);
 
     expect($merged)->toBe([ProductPermission::View->value, ProductPermission::Create->value]);
+});
+
+describe('in the modal of an action on the page of another record', function (): void {
+    beforeEach(function (): void {
+        signInOperator([ProductPermission::View->value]);
+
+        $this->shown = createUser(permissions: [ProductPermission::Create->value, 'module.left.out']);
+    });
+
+    it('judges every permission of a record being created as a grant', function (): void {
+        livewire(EditUserWithActions::class, ['record' => $this->shown->getKey()])
+            ->callAction('create', [
+                'name' => 'New',
+                'email' => 'new@example.com',
+                'permissions' => [ProductPermission::Create->value],
+            ])
+            ->assertHasFormErrors(['permissions']);
+
+        expect(User::query()->where('email', 'new@example.com')->exists())->toBeFalse();
+    });
+
+    it('gives a created record nothing the page\'s record holds', function (): void {
+        livewire(EditUserWithActions::class, ['record' => $this->shown->getKey()])
+            ->callAction('create', [
+                'name' => 'New',
+                'email' => 'new@example.com',
+                'permissions' => [ProductPermission::View->value],
+            ])
+            ->assertHasNoFormErrors();
+
+        expect(User::query()->where('email', 'new@example.com')->sole()->getPermissions()->all())
+            ->toBe([ProductPermission::View->value]);
+    });
+
+    it('creates from the operator\'s own page like from any other', function (): void {
+        $operator = signInOperator([ProductPermission::View->value, ProductPermission::Create->value]);
+
+        livewire(EditUserWithActions::class, ['record' => $operator->getKey()])
+            ->callAction('create', [
+                'name' => 'New',
+                'email' => 'new@example.com',
+                'permissions' => [ProductPermission::View->value],
+            ])
+            ->assertHasNoFormErrors();
+
+        expect(User::query()->where('email', 'new@example.com')->sole()->getPermissions()->all())
+            ->toBe([ProductPermission::View->value]);
+    });
+
+    it('replicates only what the operator may grant', function (): void {
+        $this->shown->setPermissions(collect([ProductPermission::View->value, ProductPermission::Create->value, 'module.left.out']));
+
+        livewire(EditUserWithActions::class, ['record' => $this->shown->getKey()])
+            ->callAction('replicate', ['email' => 'replica@example.com'])
+            ->assertHasNoFormErrors();
+
+        expect(User::query()->where('email', 'replica@example.com')->sole()->getPermissions()->all())
+            ->toBe([ProductPermission::View->value]);
+    });
+
+    it('refuses to replicate with a permission the operator does not hold', function (): void {
+        livewire(EditUserWithActions::class, ['record' => $this->shown->getKey()])
+            ->callAction('replicate', [
+                'email' => 'replica@example.com',
+                'permissions' => [ProductPermission::Create->value],
+            ])
+            ->assertHasFormErrors(['permissions']);
+
+        expect(User::query()->where('email', 'replica@example.com')->exists())->toBeFalse();
+    });
+
+    it('still leaves what an edited record holds as it is', function (): void {
+        livewire(EditUserWithActions::class, ['record' => $this->shown->getKey()])
+            ->callAction('edit', [
+                'permissions' => [ProductPermission::Create->value, 'module.left.out', ProductPermission::View->value],
+            ])
+            ->assertHasNoFormErrors();
+
+        expect($this->shown->fresh()->getPermissions()->all())
+            ->toEqualCanonicalizing([ProductPermission::Create->value, 'module.left.out', ProductPermission::View->value]);
+    });
 });

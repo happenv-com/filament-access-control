@@ -370,6 +370,8 @@ PermissionSelector::make('permissions')->surface(PermissionSurface::Api);
 
 It validates what arrives, keeps grants the deployment cannot draw (a module left out of the build), and never lets a slug outside the surface in.
 
+In the modal of a `CreateAction` or a `ReplicateAction` the new record holds nothing yet, so every permission on its list counts as a grant — on another record's page too. A custom action that creates a record there has to say so itself: `PermissionSelector::make('permissions')->model(Role::class)`.
+
 ### Naming verbs
 
 A permission row shows its verb — `View`, `Update` — translated from `filament-access-control::permissions.actions.<case_name_in_snake_case>`, or the case name when there is no translation. Name your own verbs with a resolver, or by publishing the translations:
