@@ -554,8 +554,12 @@ class RecordPermissions extends Component implements HasActions, HasSchemas, Has
     /**
      * The roles the screen shows — none when told not to show what they grant.
      *
+     * Computed so that Livewire refuses a call from the browser: the screen shows the titles of the
+     * roles and what they grant, and a call would answer with every attribute of the models.
+     *
      * @return list<Model>
      */
+    #[Computed]
     public function roles(): array
     {
         return $this->showInherited ? $this->heldRoles() : [];
